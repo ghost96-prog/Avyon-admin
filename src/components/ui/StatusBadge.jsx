@@ -9,10 +9,10 @@
 import React from 'react';
 
 const STATUS_CONFIG = {
-  trial: { label: 'Trial', bg: 'var(--color-neutral-bg)', fg: 'var(--color-neutral)' },
+  trial: { label: 'Trial', bg: 'var(--color-info-bg)', fg: 'var(--color-info)' },
   active: { label: 'Active', bg: 'var(--color-success-bg)', fg: 'var(--color-success)' },
   expired: { label: 'Expired', bg: 'var(--color-danger-bg)', fg: 'var(--color-danger)' },
-  suspended: { label: 'Suspended', bg: '#fef2f2', fg: '#991b1b' },
+  suspended: { label: 'Suspended', bg: '#fdf2f8', fg: '#9d174d' },
   cancelled: { label: 'Cancelled', bg: 'var(--color-neutral-bg)', fg: 'var(--color-neutral)' },
   unknown: { label: 'Unknown', bg: 'var(--color-neutral-bg)', fg: 'var(--color-neutral)' },
 };
@@ -30,7 +30,7 @@ export default function StatusBadge({ status, msRemaining = null, size = 'md' })
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-medium ${sizeClasses}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap ${sizeClasses}`}
       style={{ backgroundColor: config.bg, color: config.fg }}
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: config.fg }} />

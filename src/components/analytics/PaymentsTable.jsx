@@ -7,10 +7,11 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../../services/api';
+import { rangeQuery } from '../../utils/dateRange';
 
 const PAYMENTS_PER_PAGE = 20;
 
-export default function PaymentsTable({ startDate, endDate }) {
+export default function PaymentsTable({ start, end }) {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -20,38 +21,32 @@ export default function PaymentsTable({ startDate, endDate }) {
   const [hasNext, setHasNext] = useState(false);
   const [hasPrev, setHasPrev] = useState(false);
 
+  const rangeKey = start && end ? rangeQuery(start, end) : '';
+
   const fetchPayments = useCallback(async (pageNum) => {
     setLoading(true);
     setError(null);
     try {
-      console.log('🔍 Fetching payments for page:', pageNum, { startDate, endDate });
-
       const params = new URLSearchParams({ page: pageNum, limit: PAYMENTS_PER_PAGE });
-      if (startDate) params.set('startDate', startDate);
-      if (endDate) params.set('endDate', endDate);
+      if (start && end) {
+        // local calendar days + browser timezone (see utils/dateRange.js)
+        new URLSearchParams(rangeQuery(start, end)).forEach((v, k) => params.set(k, v));
+      }
 
       // ✅ Your api.get returns the parsed data directly, not the response object
       const data = await api.get(`/admin/analytics/payments?${params.toString()}`);
 
-      console.log('📦 Response data:', data);
-
       if (!data) {
-        console.error('❌ No data received');
         throw new Error('No data received from server');
       }
 
       if (!data.payments) {
-        console.error('❌ No payments array in response:', data);
         throw new Error('Invalid response format: missing payments array');
       }
 
       if (!data.pagination) {
-        console.error('❌ No pagination object in response:', data);
         throw new Error('Invalid response format: missing pagination');
       }
-
-      console.log('✅ Setting payments:', data.payments.length, 'items');
-      console.log('✅ Pagination:', data.pagination);
 
       setPayments(data.payments);
       setTotalPages(data.pagination.totalPages);
@@ -61,11 +56,6 @@ export default function PaymentsTable({ startDate, endDate }) {
       setPage(pageNum);
 
     } catch (err) {
-      console.error('❌ Fetch payments error:', err);
-      console.error('❌ Error details:', {
-        message: err.message,
-        stack: err.stack
-      });
 
       if (err.message.includes('404')) {
         setError('Payments endpoint not found (404). Please ensure the backend is updated and deployed.');
@@ -79,7 +69,7 @@ export default function PaymentsTable({ startDate, endDate }) {
     } finally {
       setLoading(false);
     }
-  }, [startDate, endDate]);
+  }, [rangeKey]);
 
   // ✅ Refetch from page 1 whenever the date range changes (not just on mount)
   useEffect(() => {
@@ -108,12 +98,12 @@ export default function PaymentsTable({ startDate, endDate }) {
 
   if (error) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-red-200 p-6">
+      <div className="bg-[var(--color-surface)] rounded-2xl border border-[var(--color-danger)]/30 p-6">
         <div className="text-red-600 font-medium">Error loading payments</div>
         <div className="text-sm text-red-500 mt-1">{error}</div>
         <button 
           onClick={() => fetchPayments(page)}
-          className="mt-3 px-4 py-2 text-sm bg-[var(--color-accent)] text-white rounded-md hover:opacity-90 transition-opacity"
+          className="mt-3 px-4 py-2 text-sm bg-[var(--color-brand-600)] text-white rounded-lg hover:bg-[var(--color-brand-700)] transition-opacity"
         >
           Retry
         </button>
@@ -122,8 +112,8 @@ export default function PaymentsTable({ startDate, endDate }) {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-      <div className="px-4 sm:px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div className="bg-[var(--color-surface)] rounded-2xl shadow-[var(--shadow-card)] border border-[var(--color-border)] overflow-hidden">
+      <div className="px-4 sm:px-6 py-4 border-b border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-semibold text-[var(--color-navy-900)]">Payment History</h3>
           <p className="text-sm text-[var(--color-text-muted)]">
@@ -135,7 +125,7 @@ export default function PaymentsTable({ startDate, endDate }) {
             <button
               onClick={() => handlePageChange(page - 1)}
               disabled={!hasPrev || loading}
-              className="px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 text-sm border border-[var(--color-border)] rounded-lg hover:bg-[var(--color-neutral-bg)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Previous
             </button>
@@ -145,7 +135,7 @@ export default function PaymentsTable({ startDate, endDate }) {
             <button
               onClick={() => handlePageChange(page + 1)}
               disabled={!hasNext || loading}
-              className="px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 text-sm border border-[var(--color-border)] rounded-lg hover:bg-[var(--color-neutral-bg)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Next
             </button>
@@ -155,49 +145,49 @@ export default function PaymentsTable({ startDate, endDate }) {
 
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-gray-50">
+          <thead className="bg-[var(--color-bg)]">
             <tr>
-              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
                 Business
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
                 Branch
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
                 Amount
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider hidden sm:table-cell">
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider hidden sm:table-cell">
                 Method
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider hidden md:table-cell">
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider hidden md:table-cell">
                 Date
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider hidden lg:table-cell">
+              <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider hidden lg:table-cell">
                 Status
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200">
+          <tbody className="divide-y divide-[var(--color-border)]">
             {loading && payments.length === 0 ? (
               Array.from({ length: 5 }).map((_, index) => (
                 <tr key={`skeleton-${index}`}>
                   <td className="px-4 sm:px-6 py-4">
-                    <div className="h-4 bg-gray-200 rounded animate-pulse w-24"></div>
+                    <div className="h-4 bg-[var(--color-neutral-bg)] rounded animate-pulse w-24"></div>
                   </td>
                   <td className="px-4 sm:px-6 py-4">
-                    <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                    <div className="h-4 bg-[var(--color-neutral-bg)] rounded animate-pulse w-20"></div>
                   </td>
                   <td className="px-4 sm:px-6 py-4">
-                    <div className="h-4 bg-gray-200 rounded animate-pulse w-16"></div>
+                    <div className="h-4 bg-[var(--color-neutral-bg)] rounded animate-pulse w-16"></div>
                   </td>
                   <td className="px-4 sm:px-6 py-4 hidden sm:table-cell">
-                    <div className="h-4 bg-gray-200 rounded animate-pulse w-12"></div>
+                    <div className="h-4 bg-[var(--color-neutral-bg)] rounded animate-pulse w-12"></div>
                   </td>
                   <td className="px-4 sm:px-6 py-4 hidden md:table-cell">
-                    <div className="h-4 bg-gray-200 rounded animate-pulse w-20"></div>
+                    <div className="h-4 bg-[var(--color-neutral-bg)] rounded animate-pulse w-20"></div>
                   </td>
                   <td className="px-4 sm:px-6 py-4 hidden lg:table-cell">
-                    <div className="h-4 bg-gray-200 rounded animate-pulse w-16"></div>
+                    <div className="h-4 bg-[var(--color-neutral-bg)] rounded animate-pulse w-16"></div>
                   </td>
                 </tr>
               ))
@@ -209,7 +199,7 @@ export default function PaymentsTable({ startDate, endDate }) {
               </tr>
             ) : (
               payments.map((payment) => (
-                <tr key={payment.id} className="hover:bg-gray-50 transition-colors">
+                <tr key={payment.id} className="hover:bg-[var(--color-bg)] transition-colors">
                   <td className="px-4 sm:px-6 py-4 text-sm text-[var(--color-navy-900)]">
                     <div className="font-medium">{payment.businessName}</div>
                     <div className="text-xs text-[var(--color-text-muted)] truncate max-w-[120px] sm:max-w-none">
@@ -219,7 +209,7 @@ export default function PaymentsTable({ startDate, endDate }) {
                   <td className="px-4 sm:px-6 py-4 text-sm text-[var(--color-navy-900)]">
                     {payment.branchName}
                   </td>
-                  <td className="px-4 sm:px-6 py-4 text-sm font-medium text-green-600">
+                  <td className="px-4 sm:px-6 py-4 text-sm font-medium text-[var(--color-success)] tabular">
                     {formatCurrency(payment.amount)}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-sm text-[var(--color-navy-900)] hidden sm:table-cell">
@@ -231,10 +221,10 @@ export default function PaymentsTable({ startDate, endDate }) {
                   <td className="px-4 sm:px-6 py-4 hidden lg:table-cell">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                       payment.status === 'completed' 
-                        ? 'bg-green-100 text-green-800' 
+                        ? 'bg-[var(--color-success-bg)] text-[var(--color-success)]' 
                         : payment.status === 'pending'
-                        ? 'bg-yellow-100 text-yellow-800'
-                        : 'bg-gray-100 text-gray-800'
+                        ? 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]'
+                        : 'bg-[var(--color-neutral-bg)] text-[var(--color-neutral)]'
                     }`}>
                       {payment.status}
                     </span>
@@ -247,7 +237,7 @@ export default function PaymentsTable({ startDate, endDate }) {
       </div>
 
       {totalPages > 1 && (
-        <div className="px-4 sm:px-6 py-3 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className="px-4 sm:px-6 py-3 border-t border-[var(--color-border)] flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="text-sm text-[var(--color-text-muted)]">
             Showing {((page - 1) * PAYMENTS_PER_PAGE) + 1} - {Math.min(page * PAYMENTS_PER_PAGE, totalPayments)} of {totalPayments}
           </div>
@@ -255,7 +245,7 @@ export default function PaymentsTable({ startDate, endDate }) {
             <button
               onClick={() => handlePageChange(page - 1)}
               disabled={!hasPrev || loading}
-              className="px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 text-sm border border-[var(--color-border)] rounded-lg hover:bg-[var(--color-neutral-bg)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Previous
             </button>
@@ -265,7 +255,7 @@ export default function PaymentsTable({ startDate, endDate }) {
             <button
               onClick={() => handlePageChange(page + 1)}
               disabled={!hasNext || loading}
-              className="px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 text-sm border border-[var(--color-border)] rounded-lg hover:bg-[var(--color-neutral-bg)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Next
             </button>

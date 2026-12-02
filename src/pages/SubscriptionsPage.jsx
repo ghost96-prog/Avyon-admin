@@ -6,8 +6,11 @@ import { useApi } from '../hooks/useApi';
 import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
-import SubscriptionBranchRow from '../components/subscriptions/SubscriptionBranchRow';
+import SubscriptionBranchRow, { SUB_GRID } from '../components/subscriptions/SubscriptionBranchRow';
+import PageHeader from '../components/ui/PageHeader';
+import { Search, ChevronDown } from 'lucide-react';
 import { Skeleton, ErrorState, EmptyState } from '../components/ui/States';
+import { isLapsed } from '../utils/expiry';
 
 const STATUS_OPTIONS = [
   { value: 'trial', label: 'Trial' },
@@ -27,7 +30,7 @@ const PLAN_OPTIONS = [
 ];
 
 const SORT_OPTIONS = [
-  { value: 'urgency', label: 'Soonest expiring first' },
+  { value: 'urgency', label: 'Most urgent first' },
   { value: 'recent', label: 'Most recently created' },
   { value: 'payment', label: 'Highest last payment' },
 ];
@@ -62,27 +65,25 @@ const MultiSelectStatus = ({ options, selected, onChange, placeholder }) => {
   };
 
   return (
-    <div className="relative w-40" ref={ref}>
+    <div className="relative sm:w-44" ref={ref}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-2 text-left bg-white border border-[var(--color-border)] rounded-lg hover:border-[var(--color-primary)] transition-colors flex items-center justify-between"
+        className="w-full h-10 px-3 text-left bg-white border border-[var(--color-border)] rounded-lg hover:border-[var(--color-brand-500)] transition-colors flex items-center justify-between"
       >
         <span className={`text-sm ${selected.length === 0 ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-text)]'}`}>
           {getLabel()}
         </span>
-        <svg className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
+        <ChevronDown className={`w-4 h-4 text-[var(--color-text-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-[var(--color-border)] rounded-lg shadow-lg max-h-72 overflow-y-auto">
+        <div className="absolute z-50 w-full mt-1 bg-white border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-pop)] max-h-72 overflow-y-auto">
           <div className="p-3">
             <div className="flex justify-between items-center px-2 py-1.5 mb-2 border-b border-[var(--color-border)]">
               <button 
                 onClick={() => onChange(options.map(o => o.value))}
-                className="text-xs font-medium text-[var(--color-primary)] hover:text-[var(--color-primary-dark)]"
+                className="text-xs font-medium text-[var(--color-brand-700)] hover:text-[var(--color-brand-800)]"
               >
                 Select All
               </button>
@@ -103,7 +104,7 @@ const MultiSelectStatus = ({ options, selected, onChange, placeholder }) => {
                     type="checkbox"
                     checked={selected.includes(opt.value)}
                     onChange={() => toggle(opt.value)}
-                    className="w-4 h-4 text-[var(--color-primary)] border-[var(--color-border)] rounded focus:ring-[var(--color-primary)]"
+                    className="w-4 h-4 accent-[var(--color-brand-600)] rounded"
                   />
                   <span className="text-sm text-[var(--color-text)]">{opt.label}</span>
                 </label>
@@ -152,7 +153,7 @@ export default function SubscriptionsPage() {
 
     // Status filter (OR - multiple)
     if (statusFilter.length > 0) {
-      list = list.filter(b => statusFilter.includes(b.subscriptionStatus));
+      list = list.filter(b => statusFilter.includes(isLapsed(b) ? 'expired' : b.subscriptionStatus));
     }
 
     // Plan filter (single)
@@ -181,7 +182,9 @@ export default function SubscriptionsPage() {
         const bLive = ['trial', 'active'].includes(b.subscriptionStatus);
         if (aLive && !bLive) return -1;
         if (!aLive && bLive) return 1;
-        return (a.msRemaining ?? Infinity) - (b.msRemaining ?? Infinity);
+        if (aLive && bLive) return (a.accessExpiresAt ?? Infinity) - (b.accessExpiresAt ?? Infinity);
+        // both not live: most recently expired first
+        return (b.accessExpiresAt || 0) - (a.accessExpiresAt || 0);
       });
     } else if (sortBy === 'recent') {
       sorted.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -197,9 +200,12 @@ export default function SubscriptionsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader title="POS Subscriptions" subtitle="Every branch, how long it has left, or how long ago it expired" />
+
       <div className="flex flex-col sm:flex-row gap-3">
         <Input
+          icon={Search}
           placeholder="Search by branch, business, owner name, or email…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -219,14 +225,14 @@ export default function SubscriptionsPage() {
           options={PLAN_OPTIONS} 
           value={planFilter} 
           onChange={(e) => setPlanFilter(e.target.value)} 
-          className="w-40"
+          className="sm:w-40"
         />
         
         <Select 
           options={SORT_OPTIONS} 
           value={sortBy} 
           onChange={(e) => setSortBy(e.target.value)} 
-          className="w-48"
+          className="sm:w-52"
         />
       </div>
 
@@ -236,7 +242,7 @@ export default function SubscriptionsPage() {
           {statusFilter.map(s => {
             const opt = STATUS_OPTIONS.find(o => o.value === s);
             return (
-              <span key={s} className="inline-flex items-center gap-1 px-3 py-1 text-xs bg-blue-50 text-blue-700 rounded-full border border-blue-200">
+              <span key={s} className="inline-flex items-center gap-1 px-3 py-1 text-xs bg-[var(--color-brand-50)] text-[var(--color-brand-700)] rounded-full">
                 {opt?.label}
                 <button 
                   onClick={() => handleStatusChange(statusFilter.filter(v => v !== s))}
@@ -258,14 +264,11 @@ export default function SubscriptionsPage() {
 
       <Card padded={false}>
         <div className="overflow-x-auto">
-          <div className="min-w-[768px]">
-            <div className="grid grid-cols-[1.4fr_1.2fr_0.8fr_0.9fr_0.9fr_0.8fr] px-4 sm:px-5 py-3 border-b border-[var(--color-border)] bg-[var(--color-neutral-bg)] rounded-t-xl">
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Branch</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Owner</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Status</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Plan</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Time left</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Last paid</span>
+          <div className="min-w-[860px]">
+            <div className={`grid ${SUB_GRID} gap-3 px-5 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg)] rounded-t-2xl`}>
+              {['Branch', 'Owner', 'Status', 'Plan', 'Access', 'Last paid'].map((h) => (
+                <span key={h} className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">{h}</span>
+              ))}
             </div>
 
             {isLoading ? (

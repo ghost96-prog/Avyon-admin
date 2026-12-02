@@ -14,16 +14,17 @@ function formatPeriodLabel(period) {
   // "2026-06" -> "Jun 2026"; "2026-06-15" -> "Jun 15"; "2026" -> "2026"
   const parts = period.split('-');
   if (parts.length === 1) return parts[0];
-  const date = new Date(parts.length === 2 ? `${period}-01` : period);
+  // Build from parts in LOCAL time: new Date("2026-06-15") is UTC midnight and shows the wrong day west of UTC.
+  const date = new Date(Number(parts[0]), Number(parts[1]) - 1, parts.length === 2 ? 1 : Number(parts[2]));
   return date.toLocaleDateString(undefined, parts.length === 2 ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric' });
 }
 
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-[var(--color-navy-950)] text-white rounded-lg px-3 py-2 text-xs shadow-lg">
+    <div className="bg-[var(--color-navy-950)] text-white rounded-xl px-3 py-2 text-xs shadow-[var(--shadow-pop)]">
       <p className="font-medium mb-0.5">{formatPeriodLabel(label)}</p>
-      <p className="tabular text-[var(--color-teal-500)]">${payload[0].value.toFixed(2)}</p>
+      <p className="tabular text-[var(--color-brand-400)]">${payload[0].value.toFixed(2)}</p>
     </div>
   );
 }
@@ -59,7 +60,7 @@ export default function RevenueChart({ data, isLoading }) {
                 width={48}
               />
               <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--color-neutral-bg)' }} />
-              <Bar dataKey="revenue" fill="var(--color-navy-900)" radius={[4, 4, 0, 0]} maxBarSize={48} />
+              <Bar dataKey="revenue" fill="var(--color-brand-500)" radius={[6, 6, 0, 0]} maxBarSize={48} />
             </BarChart>
           </ResponsiveContainer>
         )}

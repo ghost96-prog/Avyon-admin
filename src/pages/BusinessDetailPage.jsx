@@ -1,6 +1,7 @@
 // src/pages/BusinessDetailPage.jsx
 import React from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import { api } from '../services/api';
 import { useApi } from '../hooks/useApi';
 import { ErrorState, Skeleton } from '../components/ui/States';
@@ -42,23 +43,25 @@ export default function BusinessDetailPage() {
   const businessWithIds = { ...business, businessId, ownerId };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <Link 
-        to="/businesses" 
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-        style={{ cursor: 'pointer' }}
+    <div className="space-y-5 sm:space-y-6">
+      <Link
+        to="/businesses"
+        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
       >
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-        </svg>
+        <ChevronLeft className="w-3.5 h-3.5" />
         Back to Businesses
       </Link>
 
-      <div>
-        <h2 className="text-lg font-semibold text-[var(--color-text)] break-words">{businessWithIds.businessName}</h2>
-        <p className="text-sm text-[var(--color-text-muted)] break-words">
-          {businessWithIds.email} · {businessWithIds.country || '—'} · {businessWithIds.baseCurrency || 'USD'} · {branches.length} branch{branches.length === 1 ? '' : 'es'}
-        </p>
+      <div className="flex items-center gap-4">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[var(--color-brand-500)] to-[var(--color-brand-800)] text-white flex items-center justify-center text-lg font-semibold shrink-0">
+          {(businessWithIds.businessName || '?')[0].toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold tracking-tight text-[var(--color-text)] break-words">{businessWithIds.businessName}</h2>
+          <p className="text-sm text-[var(--color-text-muted)] break-words">
+            {businessWithIds.email} · {businessWithIds.country || '—'} · {businessWithIds.baseCurrency || 'USD'} · {branches.length} branch{branches.length === 1 ? '' : 'es'}
+          </p>
+        </div>
       </div>
 
       <AccountStatusCard business={businessWithIds} onRefetch={refetch} />

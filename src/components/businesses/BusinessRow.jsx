@@ -1,28 +1,17 @@
 // src/components/businesses/BusinessRow.jsx
 //
-// ✅ BRANCH-LEVEL MODEL: a business no longer has ONE subscription status
-// — the backend's getAllBusinesses now returns the WORST status across
-// all its branches (suspended > expired > trial > active) plus which
-// branch that was, so this row can flag "something needs attention here"
-// without claiming to show a single subscription that doesn't exist.
-//
-// ✅ Removed the "time left" countdown column — subscription expiry is
-// per-branch now (see /admin/branches and /admin/subscriptions/:businessId/
-// branches/:branchId/*), so there's no single accessExpiresAt to show here.
-// If a business has a branch needing attention, we surface which branch
-// that is as a subtext under the status badge instead.
-//
-// ✅ NEW — Actions column with a permanent-delete (trash) button. The row
-// itself is a Link to the business detail page, so the delete button
-// calls preventDefault/stopPropagation before invoking onDeleteClick —
-// otherwise clicking it would also navigate away. Confirmation itself
-// happens in the parent (BusinessesPage) via ConfirmModal; this button
-// only stages the target.
+// Branch-level model: the business status is the WORST status across its branches (the backend also
+// returns that branch's accessExpiresAt), so the chip here answers "how long left / how long expired"
+// for the branch that needs attention most. The row is a Link; the delete button stops propagation.
 
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Trash2, ChevronRight } from 'lucide-react';
 import StatusBadge from '../ui/StatusBadge';
+import ExpiryChip from '../ui/ExpiryChip';
 import { formatDate } from '../../utils/countdown';
+
+export const BUSINESS_GRID = 'grid-cols-[1.7fr_0.9fr_1.2fr_0.7fr_0.8fr_auto]';
 
 export default function BusinessRow({ business, onDeleteClick }) {
   const handleDeleteClick = (e) => {
@@ -31,14 +20,21 @@ export default function BusinessRow({ business, onDeleteClick }) {
     onDeleteClick?.(business);
   };
 
+  const initial = (business.businessName || '?')[0].toUpperCase();
+
   return (
     <Link
       to={`/businesses/${business.businessId}?ownerId=${business.ownerId}`}
-      className="grid grid-cols-[1.8fr_1fr_1fr_0.9fr_auto] items-center px-5 py-3.5 hover:bg-[var(--color-neutral-bg)] transition-colors border-b border-[var(--color-border)] last:border-b-0"
+      className={`grid ${BUSINESS_GRID} items-center gap-3 px-5 py-3.5 hover:bg-[var(--color-bg)] transition-colors border-b border-[var(--color-border)] last:border-b-0`}
     >
-      <div className="min-w-0 pr-3">
-        <p className="text-sm font-medium text-[var(--color-text)] truncate">{business.businessName}</p>
-        <p className="text-xs text-[var(--color-text-muted)] truncate">{business.ownerEmail}</p>
+      <div className="min-w-0 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-[var(--color-brand-50)] text-[var(--color-brand-700)] flex items-center justify-center text-sm font-semibold shrink-0">
+          {initial}
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-[var(--color-text)] truncate">{business.businessName}</p>
+          <p className="text-xs text-[var(--color-text-muted)] truncate">{business.ownerEmail}</p>
+        </div>
       </div>
 
       <div>
@@ -46,6 +42,10 @@ export default function BusinessRow({ business, onDeleteClick }) {
         {business.businessStatus === 'suspended' && (
           <p className="text-[10px] text-[var(--color-danger)] mt-1">Account suspended</p>
         )}
+      </div>
+
+      <div className="min-w-0">
+        <ExpiryChip branch={business} />
         {business.mostUrgentBranchName && business.branchCount > 1 && (
           <p className="text-[10px] text-[var(--color-text-muted)] mt-1 truncate">{business.mostUrgentBranchName}</p>
         )}
@@ -55,32 +55,19 @@ export default function BusinessRow({ business, onDeleteClick }) {
         {business.branchCount} branch{business.branchCount === 1 ? '' : 'es'}
       </div>
 
-      <div className="text-xs text-[var(--color-text-muted)]">
-        {formatDate(business.createdAt)}
-      </div>
+      <div className="text-xs text-[var(--color-text-muted)]">{formatDate(business.createdAt)}</div>
 
-      <div className="pl-3 text-right">
+      <div className="flex items-center justify-end gap-1">
         <button
           type="button"
           onClick={handleDeleteClick}
           title="Permanently delete this business"
           aria-label="Delete business"
-          className="p-2 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 transition-colors"
+          className="p-2 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)] transition-colors"
         >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-            />
-          </svg>
+          <Trash2 className="w-4 h-4" />
         </button>
+        <ChevronRight className="w-4 h-4 text-slate-300" />
       </div>
     </Link>
   );

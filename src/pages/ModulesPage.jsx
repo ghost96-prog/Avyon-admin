@@ -8,8 +8,10 @@ import Input from '../components/ui/Input';
 import Select from '../components/ui/Select';
 import { Skeleton, ErrorState, EmptyState } from '../components/ui/States';
 import { MODULE_IDS, getModuleInfo, MODULE_STATUS_CONFIG } from '../utils/moduleCatalog';
-import { useLiveCountdown } from '../hooks/useLiveCountdown';
 import { Link } from 'react-router-dom';
+import { Search, ChevronDown } from 'lucide-react';
+import PageHeader from '../components/ui/PageHeader';
+import ExpiryChip from '../components/ui/ExpiryChip';
 
 const MODULE_OPTIONS = [
   { value: 'all', label: 'All modules' },
@@ -54,27 +56,25 @@ const MultiSelectStatus = ({ options, selected, onChange, placeholder }) => {
   };
 
   return (
-    <div className="relative w-40" ref={ref}>
+    <div className="relative sm:w-44" ref={ref}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-2 text-left bg-white border border-[var(--color-border)] rounded-lg hover:border-[var(--color-primary)] transition-colors flex items-center justify-between"
+        className="w-full h-10 px-3 text-left bg-white border border-[var(--color-border)] rounded-lg hover:border-[var(--color-brand-500)] transition-colors flex items-center justify-between"
       >
         <span className={`text-sm ${selected.length === 0 ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-text)]'}`}>
           {getLabel()}
         </span>
-        <svg className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
+        <ChevronDown className={`w-4 h-4 text-[var(--color-text-muted)] transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-[var(--color-border)] rounded-lg shadow-lg max-h-72 overflow-y-auto">
+        <div className="absolute z-50 w-full mt-1 bg-white border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-pop)] max-h-72 overflow-y-auto">
           <div className="p-3">
             <div className="flex justify-between items-center px-2 py-1.5 mb-2 border-b border-[var(--color-border)]">
               <button 
                 onClick={() => onChange(options.map(o => o.value))}
-                className="text-xs font-medium text-[var(--color-primary)] hover:text-[var(--color-primary-dark)]"
+                className="text-xs font-medium text-[var(--color-brand-700)] hover:text-[var(--color-brand-800)]"
               >
                 Select All
               </button>
@@ -95,7 +95,7 @@ const MultiSelectStatus = ({ options, selected, onChange, placeholder }) => {
                     type="checkbox"
                     checked={selected.includes(opt.value)}
                     onChange={() => toggle(opt.value)}
-                    className="w-4 h-4 text-[var(--color-primary)] border-[var(--color-border)] rounded focus:ring-[var(--color-primary)]"
+                    className="w-4 h-4 accent-[var(--color-brand-600)] rounded"
                   />
                   <span className="text-sm text-[var(--color-text)]">{opt.label}</span>
                 </label>
@@ -109,14 +109,13 @@ const MultiSelectStatus = ({ options, selected, onChange, placeholder }) => {
 };
 
 function ModuleRow({ row }) {
-  const { countdownText } = useLiveCountdown(row.accessExpiresAt);
   const cfg = MODULE_STATUS_CONFIG[row.status] || MODULE_STATUS_CONFIG.cancelled;
   const info = getModuleInfo(row.moduleId);
 
   return (
     <Link
       to={`/businesses/${row.businessId}?ownerId=${row.ownerId}`}
-      className="grid grid-cols-[1.3fr_1.1fr_1fr_0.8fr_0.8fr] items-center px-5 py-3.5 hover:bg-[var(--color-neutral-bg)] transition-colors border-b border-[var(--color-border)] last:border-b-0"
+      className="grid grid-cols-[1.3fr_1.1fr_1fr_0.8fr_1.1fr] items-center gap-3 px-5 py-3.5 hover:bg-[var(--color-bg)] transition-colors border-b border-[var(--color-border)] last:border-b-0"
     >
       <div className="min-w-0 pr-3">
         <p className="text-sm font-medium text-[var(--color-text)] truncate">
@@ -140,9 +139,7 @@ function ModuleRow({ row }) {
           {cfg.label}
         </span>
       </div>
-      <div className="tabular text-xs text-[var(--color-text-muted)]">
-        {countdownText || (row.status === 'suspended' ? '—' : 'Expired')}
-      </div>
+      <div><ExpiryChip branch={{ accessExpiresAt: row.accessExpiresAt, subscriptionStatus: row.status }} /></div>
     </Link>
   );
 }
@@ -206,15 +203,25 @@ export default function ModulesPage() {
           r.ownerEmail?.toLowerCase().includes(q)
       );
     }
-    return list.sort((a, b) => (a.msRemaining ?? Infinity) - (b.msRemaining ?? Infinity));
+    const now = Date.now();
+    const live = (r) => ['trial', 'active'].includes(r.status) && (r.accessExpiresAt || 0) > now;
+    return [...list].sort((a, b) => {
+      if (live(a) && !live(b)) return -1;
+      if (!live(a) && live(b)) return 1;
+      if (live(a)) return a.accessExpiresAt - b.accessExpiresAt;
+      return (b.accessExpiresAt || 0) - (a.accessExpiresAt || 0);
+    });
   }, [rows, moduleFilter, statusFilter, search]);
 
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader title="Advanced Subscriptions" subtitle="Add-on modules per branch, with time left or how long ago they expired" />
+
       <div className="flex flex-col sm:flex-row gap-3">
         <Input
+          icon={Search}
           placeholder="Search by branch, business, or owner email…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -240,7 +247,7 @@ export default function ModulesPage() {
           {statusFilter.map(s => {
             const opt = STATUS_OPTIONS.find(o => o.value === s);
             return (
-              <span key={s} className="inline-flex items-center gap-1 px-3 py-1 text-xs bg-blue-50 text-blue-700 rounded-full">
+              <span key={s} className="inline-flex items-center gap-1 px-3 py-1 text-xs bg-[var(--color-brand-50)] text-[var(--color-brand-700)] rounded-full">
                 {opt?.label}
                 <button onClick={() => handleStatusChange(statusFilter.filter(v => v !== s))}>×</button>
               </span>
@@ -252,7 +259,7 @@ export default function ModulesPage() {
               searchParams.delete('status');
               setSearchParams(searchParams, { replace: true });
             }}
-            className="text-xs text-gray-500 hover:text-red-600"
+            className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-danger)]"
           >
             Clear all
           </button>
@@ -261,13 +268,11 @@ export default function ModulesPage() {
 
       <Card padded={false}>
         <div className="overflow-x-auto">
-          <div className="min-w-[720px]">
-            <div className="grid grid-cols-[1.3fr_1.1fr_1fr_0.8fr_0.8fr] px-5 py-3 border-b border-[var(--color-border)] bg-[var(--color-neutral-bg)] rounded-t-xl">
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Branch</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Module</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Owner</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Status</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Time left</span>
+          <div className="min-w-[820px]">
+            <div className="grid grid-cols-[1.3fr_1.1fr_1fr_0.8fr_1.1fr] gap-3 px-5 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg)] rounded-t-2xl">
+              {['Branch', 'Module', 'Owner', 'Status', 'Access'].map((h) => (
+                <span key={h} className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">{h}</span>
+              ))}
             </div>
             {isLoading ? (
               <div className="p-5"><Skeleton rows={6} /></div>

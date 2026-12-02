@@ -1,152 +1,164 @@
 // src/pages/DashboardPage.jsx
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Users, Building2, BadgeCheck, Clock, TimerOff, UserPlus, ArrowRight } from 'lucide-react';
 import { api } from '../services/api';
 import { useApi } from '../hooks/useApi';
+import { useAuth } from '../context/AuthContext';
 import Card from '../components/ui/Card';
 import StatCard from '../components/ui/StatCard';
+import ExpiryChip from '../components/ui/ExpiryChip';
 import StatusBadge from '../components/ui/StatusBadge';
 import { Skeleton, ErrorState, EmptyState } from '../components/ui/States';
-import { useLiveCountdown } from '../hooks/useLiveCountdown';
+import { isLapsed, DAY } from '../utils/expiry';
+import dashboardLogo from '../assets/admin.png';
 
-const ICON_PROPS = { className: 'w-[18px] h-[18px] text-[var(--color-navy-900)]', fill: 'none', viewBox: '0 0 24 24', stroke: 'currentColor' };
-
-function ExpiringRow({ branch }) {
-  const { countdownText } = useLiveCountdown(branch.accessExpiresAt);
+function BranchRow({ branch, showStatus = false }) {
   return (
     <Link
       to={`/businesses/${branch.businessId}?ownerId=${branch.ownerId}`}
-      className="flex items-center justify-between py-3 px-1 hover:bg-[var(--color-neutral-bg)] -mx-1 rounded-lg transition-colors"
+      className="flex items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-xl hover:bg-[var(--color-neutral-bg)] transition-colors"
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-[var(--color-text)] truncate">{branch.branchName}</p>
         <p className="text-xs text-[var(--color-text-muted)] truncate">{branch.businessName}</p>
       </div>
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-3">
-        <span className="tabular text-xs font-medium text-[var(--color-warning)]">{countdownText || 'Expiring'}</span>
-        <StatusBadge status={branch.subscriptionStatus} size="sm" />
+      <div className="flex items-center gap-2 shrink-0">
+        <ExpiryChip branch={branch} />
+        {showStatus && <StatusBadge status={branch.subscriptionStatus} size="sm" />}
       </div>
     </Link>
   );
 }
 
-function AttentionRow({ branch }) {
+function Panel({ title, subtitle, to, children }) {
   return (
-    <Link
-      to={`/businesses/${branch.businessId}?ownerId=${branch.ownerId}`}
-      className="flex items-center justify-between py-3 px-1 hover:bg-[var(--color-neutral-bg)] -mx-1 rounded-lg transition-colors"
-    >
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-[var(--color-text)] truncate">{branch.branchName}</p>
-        <p className="text-xs text-[var(--color-text-muted)] truncate">{branch.businessName}</p>
+    <Card padded={false}>
+      <div className="px-5 py-4 border-b border-[var(--color-border)] flex items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--color-text)]">{title}</h3>
+          {subtitle && <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{subtitle}</p>}
+        </div>
+        {to && (
+          <Link to={to} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-brand-700)] hover:underline">
+            View all <ArrowRight className="w-3 h-3" />
+          </Link>
+        )}
       </div>
-      <StatusBadge status={branch.subscriptionStatus} size="sm" />
-    </Link>
+      <div className="px-5">{children}</div>
+    </Card>
   );
 }
 
 export default function DashboardPage() {
+  const { firebaseUser } = useAuth();
   const overview = useApi(() => api.get('/admin/analytics/overview'), []);
   const branchesQuery = useApi(() => api.get('/admin/branches'), []);
 
   const allBranches = branchesQuery.data?.branches || [];
-  const FORTY_EIGHT_HOURS = 48 * 60 * 60 * 1000;
+  const now = Date.now();
 
   const expiringSoon = allBranches
-    .filter((b) => ['trial', 'active'].includes(b.subscriptionStatus) && b.msRemaining > 0 && b.msRemaining < FORTY_EIGHT_HOURS)
-    .sort((a, b) => a.msRemaining - b.msRemaining)
-    .slice(0, 8);
+    .filter((b) => ['trial', 'active'].includes(b.subscriptionStatus) && b.accessExpiresAt - now > 0 && b.accessExpiresAt - now < 2 * DAY)
+    .sort((a, b) => a.accessExpiresAt - b.accessExpiresAt);
 
-  const needsAttention = allBranches
-    .filter((b) => ['suspended', 'expired'].includes(b.subscriptionStatus))
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-    .slice(0, 8);
+  // Lapsed = status expired OR expiry already passed. Most recently expired first (best win-back targets).
+  const expired = allBranches
+    .filter((b) => isLapsed(b, now))
+    .sort((a, b) => (b.accessExpiresAt || 0) - (a.accessExpiresAt || 0));
+
+  const suspended = allBranches.filter((b) => b.subscriptionStatus === 'suspended');
 
   if (overview.error) {
     return <ErrorState message={overview.error} onRetry={overview.refetch} />;
   }
 
+  const name = (firebaseUser?.email || '').split('@')[0];
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-6">
+      {/* Welcome banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[var(--color-navy-950)] via-[var(--color-navy-900)] to-[var(--color-brand-800)] text-white px-6 py-6 sm:py-7 flex items-center justify-between gap-6">
+        <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[var(--color-brand-500)]/20 blur-3xl" />
+        <div className="relative min-w-0">
+          <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-brand-400)] font-semibold">Overview</p>
+          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight mt-1 truncate">Welcome back{name ? `, ${name}` : ''}</h2>
+          <p className="text-sm text-white/65 mt-1.5">
+            {branchesQuery.isLoading
+              ? 'Checking subscriptions…'
+              : `${expiringSoon.length} expiring within 48h · ${expired.length} expired · ${suspended.length} suspended`}
+          </p>
+        </div>
+        <div className="relative hidden sm:block w-24 h-24 shrink-0 overflow-hidden rounded-2xl">
+          <img src={dashboardLogo} alt="" className="w-full h-full object-cover scale-[1.55]" />
+        </div>
+      </div>
+
       {overview.isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-          <Skeleton rows={1} />
-          <Skeleton rows={1} />
-          <Skeleton rows={1} />
-          <Skeleton rows={1} />
-          <Skeleton rows={1} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} rows={1} />)}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          <StatCard label="Total users" value={overview.data.totalUsers} icon={Users} />
           <StatCard
-            label="Total Users"
-            value={overview.data.totalUsers}
-            icon={<svg {...ICON_PROPS}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-4a4 4 0 10-4-4 4 4 0 004 4zm6 0a4 4 0 10-4-4" /></svg>}
-          />
-          <StatCard
-            label="Total Branches"
+            label="Branches"
             value={overview.data.totalBranches}
-            sublabel={`across ${overview.data.totalBusinesses} businesses`}
-            icon={<svg {...ICON_PROPS}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 21h18M5 21V7l7-4 7 4v14" /></svg>}
+            sublabel={`${overview.data.totalBusinesses} businesses`}
+            icon={Building2}
           />
+          <StatCard label="Active" value={overview.data.activeSubscriptions} tone="success" icon={BadgeCheck} />
           <StatCard
-            label="Active Branches"
-            value={overview.data.activeSubscriptions}
-            tone="success"
-            icon={<svg {...ICON_PROPS}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 10h18" /></svg>}
-          />
-          <StatCard
-            label="Expiring Soon"
-            value={expiringSoon.length}
-            sublabel="< 48 hours left"
+            label="Expiring soon"
+            value={branchesQuery.isLoading ? '—' : expiringSoon.length}
+            sublabel="Under 48 hours left"
             tone={expiringSoon.length > 0 ? 'warning' : 'neutral'}
-            icon={<svg {...ICON_PROPS}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+            icon={Clock}
           />
           <StatCard
-            label="New This Week"
-            value={overview.data.recentSignups}
-            icon={<svg {...ICON_PROPS}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 4v16m8-8H4" /></svg>}
+            label="Expired"
+            value={branchesQuery.isLoading ? '—' : expired.length}
+            sublabel="Access has ended"
+            tone={expired.length > 0 ? 'danger' : 'neutral'}
+            icon={TimerOff}
           />
+          <StatCard label="New this week" value={overview.data.recentSignups} tone="brand" icon={UserPlus} />
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
-        <Card padded={false}>
-          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--color-border)] flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[var(--color-text)]">Expiring soon</h3>
-            <Link to="/subscriptions?filter=trial" className="text-xs font-medium text-[var(--color-navy-900)] hover:underline">View all</Link>
-          </div>
-          <div className="px-4 sm:px-5">
-            {branchesQuery.isLoading ? (
-              <div className="py-4"><Skeleton rows={3} /></div>
-            ) : expiringSoon.length === 0 ? (
-              <EmptyState title="Nothing expiring soon" message="No branch trials or subscriptions end within 48 hours." />
-            ) : (
-              <div className="divide-y divide-[var(--color-border)]">
-                {expiringSoon.map((b) => <ExpiringRow key={b.branchId} branch={b} />)}
-              </div>
-            )}
-          </div>
-        </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <Panel title="Expiring soon" subtitle="Time left on trials and subscriptions" to="/subscriptions?status=trial&status=active">
+          {branchesQuery.isLoading ? (
+            <div className="py-4"><Skeleton rows={3} /></div>
+          ) : expiringSoon.length === 0 ? (
+            <EmptyState title="Nothing expiring soon" message="No branch ends within 48 hours." icon={Clock} />
+          ) : (
+            <div className="divide-y divide-[var(--color-border)]">
+              {expiringSoon.slice(0, 8).map((b) => <BranchRow key={b.branchId} branch={b} />)}
+            </div>
+          )}
+        </Panel>
 
-        <Card padded={false}>
-          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--color-border)] flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[var(--color-text)]">Needs attention</h3>
-            <Link to="/subscriptions?filter=suspended" className="text-xs font-medium text-[var(--color-navy-900)] hover:underline">View all</Link>
-          </div>
-          <div className="px-4 sm:px-5">
-            {branchesQuery.isLoading ? (
-              <div className="py-4"><Skeleton rows={3} /></div>
-            ) : needsAttention.length === 0 ? (
-              <EmptyState title="All clear" message="No suspended or expired branches." />
-            ) : (
-              <div className="divide-y divide-[var(--color-border)]">
-                {needsAttention.map((b) => <AttentionRow key={b.branchId} branch={b} />)}
-              </div>
-            )}
-          </div>
-        </Card>
+        <Panel title="Expired accounts" subtitle="Most recently expired first, with how long ago" to="/subscriptions?status=expired">
+          {branchesQuery.isLoading ? (
+            <div className="py-4"><Skeleton rows={3} /></div>
+          ) : expired.length === 0 ? (
+            <EmptyState title="No expired accounts" message="Every branch still has access." icon={BadgeCheck} />
+          ) : (
+            <div className="divide-y divide-[var(--color-border)]">
+              {expired.slice(0, 8).map((b) => <BranchRow key={b.branchId} branch={b} />)}
+            </div>
+          )}
+        </Panel>
       </div>
+
+      {suspended.length > 0 && (
+        <Panel title="Suspended" subtitle="Switched off by an admin" to="/subscriptions?status=suspended">
+          <div className="divide-y divide-[var(--color-border)]">
+            {suspended.slice(0, 6).map((b) => <BranchRow key={b.branchId} branch={b} />)}
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }

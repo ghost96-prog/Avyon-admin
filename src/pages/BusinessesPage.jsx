@@ -6,7 +6,9 @@ import { useApi } from '../hooks/useApi';
 import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import ConfirmModal from '../components/businesses/ConfirmModal';
-import BusinessRow from '../components/businesses/BusinessRow';
+import BusinessRow, { BUSINESS_GRID } from '../components/businesses/BusinessRow';
+import PageHeader from '../components/ui/PageHeader';
+import { Search, ChevronDown } from 'lucide-react';
 import { Skeleton, ErrorState, EmptyState } from '../components/ui/States';
 
 const STATUS_OPTIONS = [
@@ -161,9 +163,12 @@ export default function BusinessesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <PageHeader title="Businesses" subtitle={`${businesses.length} registered. Status shows the branch that needs attention most.`} />
+
       <div className="flex flex-col sm:flex-row gap-3">
         <Input
+          icon={Search}
           placeholder="Search by business name, owner name, or email…"
           value={searchInput}
           onChange={handleSearchChange}
@@ -175,24 +180,17 @@ export default function BusinessesPage() {
           <button
             type="button"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="w-full px-4 py-2 text-left bg-white border border-[var(--color-border)] rounded-lg hover:border-[var(--color-primary)] transition-colors flex items-center justify-between"
+            className="w-full h-10 px-3 text-left bg-white border border-[var(--color-border)] rounded-lg hover:border-[var(--color-brand-500)] transition-colors flex items-center justify-between"
           >
             <span className={`text-sm ${selectedStatuses.length === 0 ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-text)]'}`}>
               {getStatusDisplayText()}
             </span>
-            <svg
-              className={`w-4 h-4 text-[var(--color-text-muted)] transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
+            <ChevronDown className={`w-4 h-4 text-[var(--color-text-muted)] transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {/* Dropdown Menu */}
           {isDropdownOpen && (
-            <div className="absolute z-50 w-full mt-1 bg-white border border-[var(--color-border)] rounded-lg shadow-lg max-h-80 overflow-y-auto">
+            <div className="absolute z-50 w-full mt-1 bg-white border border-[var(--color-border)] rounded-xl shadow-[var(--shadow-pop)] max-h-80 overflow-y-auto">
               <div className="p-2">
                 {/* Select All / Clear All */}
                 <div className="flex justify-between items-center px-2 py-1 mb-1 border-b border-[var(--color-border)]">
@@ -206,7 +204,7 @@ export default function BusinessesPage() {
                         updateURLParams(allValues);
                       }
                     }}
-                    className="text-xs font-medium text-[var(--color-primary)] hover:text-[var(--color-primary-dark)]"
+                    className="text-xs font-medium text-[var(--color-brand-700)] hover:text-[var(--color-brand-800)]"
                   >
                     {selectedStatuses.length === STATUS_OPTIONS.length ? 'Clear All' : 'Select All'}
                   </button>
@@ -232,7 +230,7 @@ export default function BusinessesPage() {
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleStatus(option.value)}
-                        className="w-4 h-4 text-[var(--color-primary)] border-[var(--color-border)] rounded focus:ring-[var(--color-primary)]"
+                        className="w-4 h-4 accent-[var(--color-brand-600)] rounded"
                       />
                       <span className="flex-1 text-sm text-[var(--color-text)]">{option.label}</span>
                       <span className="text-xs text-[var(--color-text-muted)] bg-[var(--color-neutral-bg)] px-2 py-0.5 rounded-full">
@@ -255,7 +253,7 @@ export default function BusinessesPage() {
             return (
               <span
                 key={status}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium bg-[var(--color-primary-light)] text-[var(--color-primary)] rounded-full"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium bg-[var(--color-brand-50)] text-[var(--color-brand-700)] rounded-full"
               >
                 {option?.label || status}
                 <button
@@ -279,13 +277,12 @@ export default function BusinessesPage() {
       <Card padded={false}>
         {/* Responsive table - horizontal scroll on small screens */}
         <div className="overflow-x-auto">
-          <div className="min-w-[640px]">
-            <div className="grid grid-cols-[1.8fr_1fr_1fr_0.9fr_auto] px-4 sm:px-5 py-3 border-b border-[var(--color-border)] bg-[var(--color-neutral-bg)] rounded-t-xl">
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Business</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Status</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Branches</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Joined</span>
-              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wide text-right">Actions</span>
+          <div className="min-w-[860px]">
+            <div className={`grid ${BUSINESS_GRID} gap-3 px-5 py-3 border-b border-[var(--color-border)] bg-[var(--color-bg)] rounded-t-2xl`}>
+              {['Business', 'Status', 'Access', 'Branches', 'Joined'].map((h) => (
+                <span key={h} className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">{h}</span>
+              ))}
+              <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider text-right">Actions</span>
             </div>
 
             {isLoading ? (

@@ -16,7 +16,7 @@ export default function AppShell() {
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          className="fixed inset-0 bg-[var(--color-navy-950)]/60 z-40 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -32,7 +32,7 @@ export default function AppShell() {
       
       <div className="flex-1 min-w-0">
         <Topbar title={title} onMenuClick={() => setSidebarOpen(true)} />
-        <main className="p-4 sm:p-6 max-w-[1400px] mx-auto">
+        <main className="p-4 sm:p-6 max-w-[1400px] mx-auto fade-up">
           <Outlet />
         </main>
       </div>

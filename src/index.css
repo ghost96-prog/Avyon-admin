@@ -1,37 +1,61 @@
 @import "tailwindcss";
 
 /* ── Design tokens ──────────────────────────────────────────────────────
-   Kept close to the existing POS app's palette (#234C6A family) for
-   brand continuity, but deepened for an admin/ops density context.
-   This is a functional billing/ops tool, not a marketing surface —
-   disciplined and scannable beats decorative. */
+   Palette is taken from the Avyon Admin logo: deep midnight navy + mint/emerald.
+   Navy carries structure (sidebar, headings); emerald is the single action/accent colour;
+   red / amber / green are reserved for status so they always mean something. */
 :root {
-  --color-navy-950: #0a1929;
-  --color-navy-900: #0f2942;
-  --color-navy-800: #16365a;
-  --color-navy-700: #1f4870;
-  --color-navy-100: #e8f0f7;
+  /* Navy (structure) */
+  --color-navy-950: #0a1222;
+  --color-navy-900: #111d33;
+  --color-navy-800: #1a2a47;
+  --color-navy-700: #26395d;
+  --color-navy-100: #e6ecf5;
 
-  --color-teal-500: #2dd4bf;
-  --color-teal-600: #14b8a6;
+  /* Brand (emerald/mint) */
+  --color-brand-50: #ecfdf7;
+  --color-brand-100: #d1faea;
+  --color-brand-200: #a5f3d3;
+  --color-brand-400: #34d3a0;
+  --color-brand-500: #14b88a;
+  --color-brand-600: #0d9f76;
+  --color-brand-700: #0a7f5f;
+  --color-brand-800: #0a644d;
 
-  --color-success: #16a34a;
-  --color-success-bg: #f0fdf4;
-  --color-warning: #d97706;
+  /* Kept for components that still reference the old names */
+  --color-teal-500: #34d3a0;
+  --color-teal-600: #14b88a;
+  --color-accent: var(--color-brand-600);
+  --color-primary: var(--color-brand-600);
+  --color-primary-dark: var(--color-brand-700);
+  --color-primary-light: var(--color-brand-50);
+  --color-purple-500: transparent;
+  --color-white-900: #ffffff;
+
+  /* Status */
+  --color-success: #15803d;
+  --color-success-bg: #ecfdf3;
+  --color-warning: #b45309;
   --color-warning-bg: #fffbeb;
   --color-danger: #dc2626;
   --color-danger-bg: #fef2f2;
+  --color-info: #2563eb;
+  --color-info-bg: #eff6ff;
   --color-neutral: #64748b;
   --color-neutral-bg: #f1f5f9;
 
-  --color-bg: #f8fafc;
+  /* Surfaces */
+  --color-bg: #f4f6fb;
   --color-surface: #ffffff;
-  --color-border: #e2e8f0;
+  --color-border: #e3e8f0;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-  --font-mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-pop: 0 12px 32px -8px rgba(15, 23, 42, 0.22), 0 4px 12px -4px rgba(15, 23, 42, 0.1);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
 }
 
 html, body, #root {
@@ -43,19 +67,37 @@ body {
   background-color: var(--color-bg);
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
 }
 
 /* Tabular numerals for countdowns / money so digits don't jitter as they tick */
 .tabular {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+input, select, textarea, button { font-family: inherit; }
+
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  transition: border-color .15s, box-shadow .15s;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--color-brand-500) !important;
+  box-shadow: 0 0 0 3px rgba(20, 184, 138, 0.18);
 }
 
 /* Visible keyboard focus ring everywhere — accessibility floor */
 :focus-visible {
-  outline: 2px solid var(--color-teal-500);
+  outline: 2px solid var(--color-brand-500);
   outline-offset: 2px;
 }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up .35s ease both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -65,14 +107,6 @@ body {
   }
 }
 
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
